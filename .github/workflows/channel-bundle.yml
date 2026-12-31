@@ -1,0 +1,41 @@
+name: Immutable plug-in channel
+on:
+  push:
+    branches: [develop, unstable, testing, stable]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  composition:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mytop-project/oniidroid-platforms
+          ref: b868dc836bc47b6ce1b05dda81a24ad708ef1d82
+          path: tool
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Check the exact develop composition declarations
+        run: |
+          set -euo pipefail
+          git init -q plugin
+          cd plugin
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch -q --filter=blob:none origin "$GITHUB_SHA"
+          python3 ../tool/tools/plugin_line.py status --core "$GITHUB_SHA" --fetch origin
+  signed-channel:
+    if: github.ref_type == 'branch' && contains(fromJSON('["unstable","testing","stable"]'), github.ref_name)
+    permissions:
+      contents: write
+    uses: mytop-project/oniidroid-platforms/.github/workflows/droidtop-plugin-channel.yml@b868dc836bc47b6ce1b05dda81a24ad708ef1d82
+    with:
+      tool-ref: b868dc836bc47b6ce1b05dda81a24ad708ef1d82
+      host-ref: c04ecbd29a0ad27320481415f064057f9f2bd801
+      plugin-dir: .
+      artifact-name: droidtop-plugin-fdroid
+      prepare-script: prepare.sh
+    secrets:
+      PLUGIN_SIGNING_KEY: ${{ secrets.PLUGIN_SIGNING_KEY }}
+      PLUGIN_SIGNING_CERT: ${{ secrets.PLUGIN_SIGNING_CERT }}
